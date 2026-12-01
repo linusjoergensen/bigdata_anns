@@ -63,7 +63,12 @@ def main():
     # will have args.dataset with the dataset name
 
     #TODO setup dataset properly (define train set, test set etc...) (Valentina)
+    #Load dataset
     dataset, d = datasets.get_dataset("fashion-mnist-784-euclidean")
+
+    #Extract the different parts of the dataset
+    train_set = np.asarray(dataset["train"], dtype=np.float32)
+
     # dataset has keys: distances, neighbors, test, train
 
 
