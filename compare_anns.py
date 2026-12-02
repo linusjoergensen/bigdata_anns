@@ -68,10 +68,10 @@ def main():
 
     #Extract the different parts of the dataset
     train_set = np.asarray(dataset["train"], dtype=np.float32)
-    test_set = np.array(dataset["test"], dtype=np.float32])
+    test_set = np.array(dataset["test"], dtype=np.float32)
 
     ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64)
-    ground_truth_distances = np.asarray(dataset["test"], dtype= np.float32])
+    ground_truth_distances = np.asarray(dataset["test"], dtype= np.float32)
 
     #Make arrays contiguous in memory
     train_set = np.ascontiguousarray(train_set)
@@ -95,7 +95,7 @@ def main():
 
     assert len(test_set) == len(ground_truth), "Number of queries and ground truth entries differ"
 
-    assert ground_truth.shape == ground_truth_distances.shape, "Ground truth and distandes must have the same shape"
+    assert ground_truth.shape == ground_truth_distances.shape, "Ground truth and distandes must have the same shape" # Question from Linus: Should this be the case?
 
     print("All checks passed")
 

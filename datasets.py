@@ -1,5 +1,5 @@
 import os
-from urllib.request import urlretrieve
+import requests
 import traceback
 
 import numpy as np
@@ -55,9 +55,19 @@ def download(source_url: str, destination_path: str) -> None:
         source_url (str): The URL of the file to download.
         destination_path (str): The local path where the file should be saved.
     """
+    
     if not os.path.exists(destination_path):
+        response = requests.get(source_url, stream=True)
+        
+        response.raise_for_status() # Raise HTTP error if it occurs
+        
         print(f"Downloading {source_url} -> {destination_path}...")
-        urlretrieve(source_url, destination_path)
+
+        with open(destination_path, "wb") as file:
+            for chunk in response.iter_content(chunk_size=8192):
+                if chunk:
+                    file.write(chunk)
+        
 
 def get_dataset(dataset_name: str) -> tuple[h5py.File, int]:
     """
