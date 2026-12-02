@@ -2,15 +2,16 @@ import numpy as np
 import faiss
 import matplotlib.pyplot as plt
 import datasets
+import time
+import argparse
 
 
 # Index build time (function)
-def build_index(algo, train_set, hyperparams):
+def build_index(index, train_set, hyperparams):
     """
-    Builds an index using algo on the train dataset and times it + the size of it.
-    Returns an index...
+    Builds the index using the train dataset and times it + the size of it.
     
-    :param algo: Description
+    :param index: Description
     :param train_set: Description
     """
     raise NotImplementedError
@@ -19,14 +20,19 @@ def build_index(algo, train_set, hyperparams):
 
 
 # Query time ()
-def query(index, queries, search_points, k):
+def search(index: faiss.Index, queries: np.ndarray, k: int) -> tuple[np.ndarray, int]:
     """
-    Should find the nearest neighbors to the `queries` in `search_points` using the `index`.
-    Should time it and return the k nearest neighbors.
+    Should find the k nearest neighbors to the `queries` using the `index`.
+    Should time it and return the indices of the k nearest neighbors.
     
-    :param index: Description
-    :param queries: Description
-    :param search_points: Description
+    :param index: Index to search in.
+    :type index: faiss.Index
+    :param queries: Queries to find nearest neighbors to of shape (number_of_queries, dimension).
+    :type queries: np.ndarray[np.float32]
+    :param k: How many nearest neighbors to find.
+    :type k: int
+    :return: Aa array with shape (number_of_queries, k) with the indices of nearest neighbors and time in 
+    :rtype: tuple[ndarray[_AnyShape, dtype[Any]], int]
     """
     raise NotImplementedError
 
@@ -55,16 +61,31 @@ def plot():
 
     """
     raise NotImplementedError
+    #Maybe have all plotting in a different file? If we need to read all of our results from a file
+
+def write_results():
+    """
+    Function for adding the experiment parameters (dataset, length, dimension...) 
+    and its results(time, recall, size, other metrics...) to a file.
+    """
+    raise NotImplementedError
 
 
 def main():
-
-    #TODO add a parser thingy for dataset flags and other parameters maybe (Linus)
-    # will have args.dataset with the dataset name
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", type=str, default="fashion-mnist-784-euclidean",
+                        choices=datasets.SUPPORTED_DATASETS + ["random"])
+    parser.add_argument("--n", type=int) # Number of vectors if random dataset
+    parser.add_argument("--d", type=int) # Dimension of vectors if random dataset
+    args = parser.parse_args()
 
     #TODO setup dataset properly (define train set, test set etc...) (Valentina)
     #Load dataset
-    dataset, d = datasets.get_dataset("fashion-mnist-784-euclidean")
+    if args.dataset == "random":
+        assert args.n and args.d, "Length (--n) and dimension (--d) of dataset should be given when random dataset is chosen"
+        dataset, d = datasets.random_dataset(n=args.n, d=args.d, random_seed=42)
+    else: 
+        dataset, d = datasets.get_dataset(args.dataset)
 
     #Extract the different parts of the dataset
     train_set = np.asarray(dataset["train"], dtype=np.float32)
@@ -111,6 +132,9 @@ def main():
         print(x)   
 
 
+    # Brute-force:
+    brute_force = faiss.IndexFlatL2(d)
+    
     # IndexLSH
     n_bits = 2 * d
     lsh = faiss.IndexLSH (d, n_bits)
@@ -127,12 +151,13 @@ def main():
     hnsw_sq.hnsw.efConstruction = 40 # Change this to something meaningful
     hnsw_sq.hnsw.efSearch = 16 # Change this to something meaningful
 
-    methods = [lsh, hnsw, hnsw_sq]
+    methods = [brute_force, lsh, hnsw, hnsw_sq]
+    lsh.search()
 
     for method in methods:
         # Do stuff and get results
         index, build_time = build_index(method, ...)
-        result, query_time = query(index, ...)
+        result, query_time = search(index, ...)
         recall = calculate_recall()
 
         #TODO write results (index, time, dataset etc...) to some file.
@@ -140,4 +165,6 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    args = parser.parse_args
     main()
