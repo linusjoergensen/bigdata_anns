@@ -154,9 +154,9 @@ def main():
     methods = [brute_force, lsh, hnsw, hnsw_sq]
     lsh.search()
 
-    for method in methods:
+    for index in methods:
         # Do stuff and get results
-        index, build_time = build_index(method, ...)
+        build_time = build_index(index, ...)
         result, query_time = search(index, ...)
         recall = calculate_recall()
 
@@ -165,6 +165,4 @@ def main():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    args = parser.parse_args
     main()
