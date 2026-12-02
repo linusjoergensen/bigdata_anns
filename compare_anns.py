@@ -68,6 +68,36 @@ def main():
 
     #Extract the different parts of the dataset
     train_set = np.asarray(dataset["train"], dtype=np.float32)
+    test_set = np.array(dataset["test"], dtype=np.float32])
+
+    ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64)
+    ground_truth_distances = np.asarray(dataset["test"], dtype= np.float32])
+
+    #Make arrays contiguous in memory
+    train_set = np.ascontiguousarray(train_set)
+    test_set = np.ascontiguousarray(test_set)
+
+    print("Dataset was successfully loaded!")
+
+    print("Dimensionality: ", d)
+    print("Train set shape: ", train_set.shape)
+    print("Test set shape: ", test_set.shape)
+    print("Ground truth shape: ", ground_truth.shape)
+
+    #Checks
+    assert train_set.ndim == 2, "Train set must be 2-dimensional"
+    assert test_set.ndim == 2, "Test set must be 2-dimensional"
+
+    assert train_set.shape[1] == d, "Wrong train dimensionality"
+    assert test_set.shape[1] == d, "Wrong train dimensionality"
+
+    assert train_set.shape[1] == test_set.shape[1], "Train and test dimensions differ"
+
+    assert len(test_set) == len(ground_truth), "Number of queries and ground truth entries differ"
+
+    assert ground_truth.shape == ground_truth_distances.shape, "Ground truth and distandes must have the same shape"
+
+    print("All checks passed")
 
     # dataset has keys: distances, neighbors, test, train
 
