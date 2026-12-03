@@ -62,7 +62,8 @@ def download(source_url: str, destination_path: str) -> None:
         response.raise_for_status() # Raise HTTP error if it occurs
         
         print(f"Downloading {source_url} -> {destination_path}...")
-
+        
+        #TODO Add progress bar
         with open(destination_path, "wb") as file:
             for chunk in response.iter_content(chunk_size=8192):
                 if chunk:

@@ -4,15 +4,18 @@ import matplotlib.pyplot as plt
 import datasets
 import time
 import argparse
+import os
 
 # Index build time (function)
-def build_index(index, train_set):
+def build_index(index: faiss.Index, train_set: np.ndarray) -> None:
     """
     Builds an index using index on the train dataset and times it + the size of it.
     Returns an index, the time it took to build it and the size of the index in bytes.
     
     :param index: the method to build the index with (e.g. faiss.IndexFlatL2(d))
+    :type index: faiss.Index
     :param train_set: the training dataset to build the index on
+    :type train_set: np.ndarray[np.float32]
     """
     start = time.perf_counter()
 
@@ -22,7 +25,14 @@ def build_index(index, train_set):
 
     build_time = time.perf_counter() - start
 
-    index_size = faiss.serialize_index(index).nbytes
+    index_folder = "indices"
+    os.makedirs(index_folder, exist_ok=True)
+    index_file = os.path.join(index_folder, "temp.index")
+
+    faiss.write_index(index, index_file)
+
+    size_bytes = os.path.getsize(index_file)
+    index_size = size_bytes / (1024 ** 2) # size in megabytes
 
     return build_time, index_size
 
@@ -40,21 +50,44 @@ def search(index: faiss.Index, queries: np.ndarray, k: int) -> tuple[np.ndarray,
     :type queries: np.ndarray[np.float32]
     :param k: How many nearest neighbors to find.
     :type k: int
-    :return: Aa array with shape (number_of_queries, k) with the indices of nearest neighbors and time in 
+    :return: Aa array with shape (number_of_queries, k) with the indices of nearest neighbors and time in seconds. 
     :rtype: tuple[ndarray[_AnyShape, dtype[Any]], int]
     """
-    raise NotImplementedError
+    start = time.perf_counter()
+    distances, indices = index.search(queries, k)
+
+    search_time = time.perf_counter() - start
+
+    return indices, search_time
+    
 
 # Quality / 
-def calculate_recall(ground_truth, approx_results, k):
+def calculate_recall(ground_truth: np.ndarray, approx_results: np.ndarray, k: int) -> np.float64:
     """
     Calculates the recall@k for the results of a ANNS algorithm (approx_results) against the ground truth.
     
-    :param ground_truth: Description
-    :param approx: Description
-    :param k: Description
+    :param ground_truth: Indices of ground truth neighbors. Should be of at least length k
+    :type ground_truth: np.ndarray
+    :param approx_results: Indices of nearest neighbors found by an approximate method. Should be of at least length k
+    :type approx_results: np.ndarray
+    :param k: K to meassure recall at
+    :type k: int
+    :return: Average recall
+    :rtype: float64
     """
-    raise NotImplementedError
+    assert ground_truth.shape == approx_results.shape, "Ground truth and results labels should have same shape"
+    recalls = []
+
+    for gt, result in zip(ground_truth, approx_results):
+        gt_set = set(gt[:k])
+        result_set = set(result[:k])
+
+        recalls.append(len(gt_set & result_set) / k)
+        if len(gt_set & result_set) / k != 1:
+            print(gt[:k], result[:k])
+
+    return np.mean(recalls)
+    
 
 
 def plot():
@@ -100,7 +133,7 @@ def main():
     train_set = np.asarray(dataset["train"], dtype=np.float32)
     test_set = np.array(dataset["test"], dtype=np.float32)
 
-    ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64)
+    ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64) #TODO construct own ground truth, then we can use whatever ditance metric we want
     ground_truth_distances = np.asarray(dataset["distances"], dtype= np.float32)
 
     #Make arrays contiguous in memory
@@ -161,15 +194,27 @@ def main():
     hnsw_sq.hnsw.efSearch = 16 # Change this to something meaningful
 
     methods = [brute_force, lsh, hnsw, hnsw_sq]
-    lsh.search()
+
+    k = 100
 
     for index in methods:
         # Do stuff and get results
-        build_time = build_index(index, train_set)
-        result, query_time = search(index, ...)
-        recall = calculate_recall()
+        build_time, index_size = build_index(index, train_set)
+        print("Build time:", build_time, "Index size (mb):", index_size)
+        result_indices, query_time = search(index, test_set, k=100)
+        print("Search time:", query_time)
+        recall = calculate_recall(ground_truth, result_indices, k=k)
+        print("Recall:", recall)
+        break
 
         #TODO write results (index, time, dataset etc...) to some file.
+    #TODO use multithreading maybe (at least for searching)
+
+    #TODO save indicies in a meaningful way, and use those instead of constructing new ones. 
+
+    #TODO own ground truth: when downloading data, first remove the already given neighbors. 
+    # Then when running, check if ground truth exists, otherwise, compute (think about how to save to a hdf5). Maybe also do in datasets.py
+    dataset.close()
 
 
 
