@@ -138,10 +138,11 @@ def get_dataset_fn(dataset_name: str) -> str:
     return os.path.join("data", f"{dataset_name}.hdf5")
 
 
-def download(source_url: str, destination_path: str) -> None:
+def download(source_url: str, destination_path: str) -> bool:
     """
     Downloads a file from the provided source URL to the specified destination path
-    only if the file doesn't already exist at the destination.
+    only if the file doesn't already exist at the destination and returns True.
+    Otherwise returns false
     
     Args:
         source_url (str): The URL of the file to download.
