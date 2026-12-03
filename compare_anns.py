@@ -115,25 +115,29 @@ def write_results():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset", type=str, default="fashion-mnist-784-euclidean",
+    parser.add_argument("--dataset", type=str, default="fashion-mnist",
                         choices=datasets.SUPPORTED_DATASETS + ["random"])
     parser.add_argument("--n", type=int) # Number of vectors if random dataset
     parser.add_argument("--d", type=int) # Dimension of vectors if random dataset
+    parser.add_argument("--n_queries", type=int, default=1000) #Control of n_queries to compute ground truth for. Lower = faster.
     args = parser.parse_args()
+
 
     #Load dataset
     if args.dataset == "random":
         assert args.n and args.d, "Length (--n) and dimension (--d) of dataset should be given when random dataset is chosen"
         dataset, d = datasets.random_dataset(n=args.n, d=args.d, random_seed=42)
     else: 
-        dataset, d = datasets.get_dataset(args.dataset)
+        dataset, d = datasets.get_dataset(args.dataset, n_queries=args.n_queries, recompute=True)
 
     #Extract the different parts of the dataset
-    train_set = np.asarray(dataset["train"], dtype=np.float32)
-    test_set = np.array(dataset["test"], dtype=np.float32)
-
-    ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64) #TODO construct own ground truth, then we can use whatever ditance metric we want (Linus)
+    ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64)
     ground_truth_distances = np.asarray(dataset["distances"], dtype= np.float32)
+
+    gt_len = ground_truth.shape[0]
+    train_set = np.asarray(dataset["train"], dtype=np.float32)
+    test_set = np.array(dataset["test"][:gt_len], dtype=np.float32) # Only take from the dataset as many test queries as there are ground truth labels
+
 
     #Make arrays contiguous in memory
     train_set = np.ascontiguousarray(train_set)
@@ -155,22 +159,13 @@ def main():
 
     assert train_set.shape[1] == test_set.shape[1], "Train and test dimensions differ"
 
-    assert len(test_set) == len(ground_truth), "Number of queries and ground truth entries differ"
+    assert len(test_set) == len(ground_truth), f"Number of queries {len(test_set)} and ground truth {len(ground_truth)} entries differ"
 
     assert ground_truth.shape == ground_truth_distances.shape, f"Ground truth {ground_truth.shape} and distandes {ground_truth_distances.shape} must have the same shape" # Question from Linus: Should this be the case?
 
     print("All checks passed")
 
     # dataset has keys: distances, neighbors, test, train
-
-
-    print("Dimensionality", d)
-    print(type(dataset["test"]))
-    print(dataset["neighbors"][0])
-    print(dataset["distances"])
-    print(dataset["distances"][0])
-    for x in dataset:
-        print(x)   
 
 
     # Brute-force:

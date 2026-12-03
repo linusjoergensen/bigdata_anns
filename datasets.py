@@ -4,16 +4,29 @@ import traceback
 
 import numpy as np
 import h5py
+from tqdm import tqdm
+import faiss
 
 
-SUPPORTED_DATASETS = ["sift-128-euclidean",
-                      "mnist-784-euclidean",
-                      "fashion-mnist-784-euclidean",
-                      "glove-25-angular",
-                      "glove-50-angular",
-                      "glove-100-angular",
-                      "glove-200-angular",
-                      "deep-image-96-angular"]
+SUPPORTED_DATASETS = ["sift",
+                      "mnist",
+                      "fashion-mnist",
+                      "glove-25",
+                      "glove-50",
+                      "glove-100",
+                      "glove-200",
+                      "deep1b"]
+
+DATASET_MAP = {
+    "sift": "sift-128-euclidean",
+    "mnist": "mnist-784-euclidean",
+    "fashion-mnist": "fashion-mnist-784-euclidean",
+    "glove-25": "glove-25-angular",
+    "glove-50": "glove-50-angular",
+    "glove-100": "glove-100-angular",
+    "glove-200": "glove-200-angular",
+    "deep1b": "deep-image-96-angular"
+}
 
 def random_dataset(n: int, d: int, random_seed: int) -> np.ndarray:
     """
@@ -30,6 +43,85 @@ def random_dataset(n: int, d: int, random_seed: int) -> np.ndarray:
     """
     raise NotImplementedError
 
+def compute_ground_truth(dataset: h5py.File, k: int, n_queries: int = None,
+                        query_batch_size: int = 1024, train_batch_size: int = 100000) -> None:
+    """
+    Computes exact Euclidean ground truth neighbors for the test set using FAISS IndexFlatL2.
+    
+
+    Training vectors: dataset["train"]
+    Query vectors:    dataset["test"]
+    
+    :param dataset: Description
+    :type dataset: h5py.File
+    :param k: Description
+    :type k: int
+    :param n_queries: How many queries of the test set to compute nearest neighbors for.
+    """
+    train = dataset["train"]
+    test = dataset["test"]
+
+    n_train = train.shape[0]
+    n_test = test.shape[0] if n_queries is None else min(n_queries, test.shape[0])
+    dimension = train.shape[1]
+
+    if not 1 <= k <= n_train:
+        raise ValueError(f"k must be between 1 and {n_train}.")
+
+    index = faiss.IndexFlatL2(dimension)
+
+    for start in tqdm(
+        range(0, n_train, train_batch_size),
+        desc="Building FAISS index",
+        unit="batch",
+    ):
+        end = min(start + train_batch_size, n_train)
+
+        vectors = np.ascontiguousarray(
+            train[start:end], dtype=np.float32
+        )
+
+        index.add(vectors)
+
+    #Remove possible existing ground truth information:
+    if "neighbors" in dataset:
+        del dataset["neighbors"]
+    if "distances" in dataset:
+        del dataset["distances"]
+
+    # Create new datasets.
+    neighbors = dataset.create_dataset(
+        "neighbors",
+        shape=(n_test, k),
+        dtype=np.int64,
+        chunks=(min(query_batch_size, n_test), k),
+    )
+
+    distances = dataset.create_dataset(
+        "distances",
+        shape=(n_test, k),
+        dtype=np.float32,
+        chunks=(min(query_batch_size, n_test), k),
+    )
+    # Compute ground truth.
+    for start in tqdm(
+        range(0, n_test, query_batch_size),
+        desc="Computing ground truth",
+        unit="batch",
+    ):
+        end = min(start + query_batch_size, n_test)
+
+        queries = np.ascontiguousarray(
+            test[start:end], dtype=np.float32
+        )
+
+        # FAISS returns squared Euclidean distances.
+        D, I = index.search(queries, k)
+
+        neighbors[start:end] = I
+        distances[start:end] = D
+
+    dataset.flush()
 
 def get_dataset_fn(dataset_name: str) -> str:
     """
@@ -62,34 +154,61 @@ def download(source_url: str, destination_path: str) -> None:
         response.raise_for_status() # Raise HTTP error if it occurs
         
         print(f"Downloading {source_url} -> {destination_path}...")
+
+        total_size = int(response.headers.get("content-length", 0))
         
-        #TODO Add progress bar
         with open(destination_path, "wb") as file:
-            for chunk in response.iter_content(chunk_size=8192):
-                if chunk:
-                    file.write(chunk)
+            with tqdm(
+                total=total_size if total_size > 0 else None,
+                unit="B",
+                unit_scale=True,
+                unit_divisor=1024,
+                desc="Downloading",
+            ) as progress:
+                for chunk in response.iter_content(chunk_size=8192):
+                    if chunk:
+                        file.write(chunk)
+                        progress.update(len(chunk))
+        return True
+    else:
+        return False
         
 
-def get_dataset(dataset_name: str) -> tuple[h5py.File, int]:
+def get_dataset(dataset_name: str, n_queries: int = None,
+                k: int = 100, recompute: bool = True) -> tuple[h5py.File, int]:
     """
-    Docstring for get_dataset
+    Downloads the dataset with the given name and computes ground truth labels for the test set, 
+    or simply returns it if it already is downloaded.
+    If recompute, ground truth neighbors will be computed for the test set
+    using Euclidian distance with faiss.IndexFlatL2.
+
     
-    :param dataset: Description
+    :param dataset: Dataset to fetch. 
     :type dataset: str
+    :param n_queries: How many queries to include in the test set.
+    :type n_queries: int
+    :param k: How many neighbors to compute ground truth for.
+    :type k: int
+    :param recompute: Whether to recompute possible existing ground truth neighbors.
+    :type recompute: bool 
     """
     if dataset_name not in SUPPORTED_DATASETS:
         raise ValueError(f"{dataset_name} is not supported.")
+
+    dataset_name = DATASET_MAP[dataset_name]
     
     hdf5_filename = get_dataset_fn(dataset_name)
     try:
         dataset_url = f"https://ann-benchmarks.com/{dataset_name}.hdf5"
-        download(dataset_url, hdf5_filename)
+        downloaded = download(dataset_url, hdf5_filename)
     except:
         raise FileNotFoundError(f"Could not download file {dataset_url}")
 
-    hdf5_file = h5py.File(hdf5_filename, "r")
+    if downloaded and recompute: #Only recompute on fresh download and if asked to recompute
+        with h5py.File(hdf5_filename, "r+") as hdf5_file:
+           compute_ground_truth(hdf5_file, k=k, n_queries=n_queries)
 
-    # here for backward compatibility, to ensure old datasets can still be used with newer versions
-    # cast to integer because the json parser (later on) cannot interpret numpy integers
-    dimension = int(hdf5_file.attrs["dimension"]) if "dimension" in hdf5_file.attrs else len(hdf5_file["train"][0])
-    return hdf5_file, dimension
+    dataset = h5py.File(hdf5_filename, "r")
+
+    dimension = int(dataset.attrs["dimension"]) if "dimension" in dataset.attrs else len(dataset["train"][0])
+    return dataset, dimension
