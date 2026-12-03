@@ -8,11 +8,11 @@ import time
 # Index build time (function)
 def build_index(index, train_set):
     """
-    Builds an index using algo on the train dataset and times it + the size of it.
-    Returns an index...
+    Builds an index using index on the train dataset and times it + the size of it.
+    Returns an index, the time it took to build it and the size of the index in bytes.
     
-    :param algo: Description
-    :param train_set: Description
+    :param index: the method to build the index with (e.g. faiss.IndexFlatL2(d))
+    :param train_set: the training dataset to build the index on
     """
     start = time.perf_counter()
 
