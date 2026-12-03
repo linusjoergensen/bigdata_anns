@@ -121,7 +121,6 @@ def main():
     parser.add_argument("--d", type=int) # Dimension of vectors if random dataset
     args = parser.parse_args()
 
-    #TODO setup dataset properly (define train set, test set etc...) (Valentina)
     #Load dataset
     if args.dataset == "random":
         assert args.n and args.d, "Length (--n) and dimension (--d) of dataset should be given when random dataset is chosen"
@@ -133,7 +132,7 @@ def main():
     train_set = np.asarray(dataset["train"], dtype=np.float32)
     test_set = np.array(dataset["test"], dtype=np.float32)
 
-    ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64) #TODO construct own ground truth, then we can use whatever ditance metric we want
+    ground_truth = np.asarray(dataset["neighbors"], dtype=np.int64) #TODO construct own ground truth, then we can use whatever ditance metric we want (Linus)
     ground_truth_distances = np.asarray(dataset["distances"], dtype= np.float32)
 
     #Make arrays contiguous in memory
@@ -207,12 +206,12 @@ def main():
         print("Recall:", recall)
         break
 
-        #TODO write results (index, time, dataset etc...) to some file.
-    #TODO use multithreading maybe (at least for searching)
+        #TODO write results (index, time, dataset etc...) to some file. (Valentina)
+    #TODO use multithreading maybe (at least for searching) (Linus)
 
-    #TODO save indicies in a meaningful way, and use those instead of constructing new ones. 
+    #TODO save indicies in a meaningful way, and use those instead of constructing new ones. and also don't build it if it already exists(exstra arg for build_index) (Sofia)
 
-    #TODO own ground truth: when downloading data, first remove the already given neighbors. 
+    #TODO own ground truth: when downloading data, first remove the already given neighbors. (Linus)
     # Then when running, check if ground truth exists, otherwise, compute (think about how to save to a hdf5). Maybe also do in datasets.py
     dataset.close()
 
