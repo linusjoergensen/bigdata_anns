@@ -3,19 +3,28 @@ import faiss
 import matplotlib.pyplot as plt
 import datasets
 import time
-import argparse
 
 
 # Index build time (function)
-def build_index(index, train_set, hyperparams):
+def build_index(index, train_set):
     """
-    Builds the index using the train dataset and times it + the size of it.
+    Builds an index using algo on the train dataset and times it + the size of it.
+    Returns an index...
     
-    :param index: Description
+    :param algo: Description
     :param train_set: Description
     """
-    raise NotImplementedError
-    #TODO Sofia
+    start = time.perf_counter()
+
+    if not index.is_trained:
+        index.train(train_set)
+    index.add(train_set)
+
+    build_time = time.perf_counter() - start
+
+    index_size = faiss.serialize_index(index).nbytes
+
+    return index, build_time, index_size
 
 
 
