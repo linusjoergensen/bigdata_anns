@@ -24,7 +24,7 @@ def build_index(index, train_set):
 
     index_size = faiss.serialize_index(index).nbytes
 
-    return index, build_time, index_size
+    return build_time, index_size
 
 
 
@@ -165,7 +165,7 @@ def main():
 
     for index in methods:
         # Do stuff and get results
-        build_time = build_index(index, ...)
+        build_time = build_index(index, train_set)
         result, query_time = search(index, ...)
         recall = calculate_recall()
 
