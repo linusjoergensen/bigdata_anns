@@ -137,7 +137,8 @@ def main():
     gt_len = ground_truth.shape[0]
     train_set = np.asarray(dataset["train"], dtype=np.float32)
     test_set = np.array(dataset["test"][:gt_len], dtype=np.float32) # Only take from the dataset as many test queries as there are ground truth labels
-
+    
+    dataset.close() # close the hdf5 file
 
     #Make arrays contiguous in memory
     train_set = np.ascontiguousarray(train_set)
@@ -208,7 +209,6 @@ def main():
 
     #TODO own ground truth: when downloading data, first remove the already given neighbors. (Linus)
     # Then when running, check if ground truth exists, otherwise, compute (think about how to save to a hdf5). Maybe also do in datasets.py
-    dataset.close()
 
 
 

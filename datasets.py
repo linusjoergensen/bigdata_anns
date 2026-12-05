@@ -42,6 +42,10 @@ def random_dataset(n: int, d: int, random_seed: int) -> np.ndarray:
     :rtype: ndarray[_AnyShape, dtype[Any]]
     """
     raise NotImplementedError
+    data = 0 #placeholder
+    file_name = f"random_n{n}_d{d}.hdf5"
+    with h5py.File(file_name, 'w') as f:
+        f.create_dataset("train", data=data, shape=(n, d), dtype=np.float32)
 
 def compute_ground_truth(dataset: h5py.File, k: int, n_queries: int = None,
                         query_batch_size: int = 1024, train_batch_size: int = 100000) -> None:
