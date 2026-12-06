@@ -50,6 +50,7 @@ def random_dataset(n: int, d: int, n_queries: int, random_seed: int, k: int = 10
     
     if not os.path.exists(file_name):
         rng = np.random.default_rng(seed=random_seed) 
+        #TODO Uniform or normal distribution? 
         train = rng.random(size=(n, d))
         test = rng.random(size=(n_queries, d))
 

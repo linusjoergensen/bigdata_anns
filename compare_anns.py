@@ -191,16 +191,19 @@ def main():
     methods = [brute_force, lsh, hnsw, hnsw_sq]
 
     k = 100
+    recall_ks = [1, 10, 100]
 
     for index in methods:
         # Do stuff and get results
         print(f"---{index}---")
         build_time, index_size = build_index(index, train_set)
-        print("Build time:", build_time, "Index size (mb):", index_size)
-        result_indices, query_time = search(index, test_set, k=100)
-        print("Search time:", query_time)
-        recall = calculate_recall(ground_truth, result_indices, k=k)
-        print("Recall:", recall)
+        print(f"Build time: {build_time:.4f} seconds") 
+        print(f"Index size: {index_size:.2f} mb")
+        result_indices, query_time = search(index, test_set, k=k)
+        print(f"Search time: {query_time:.4f} seconds")
+        for recall_k in recall_ks:
+            recall = calculate_recall(ground_truth, result_indices, k=recall_k)
+            print(f"Recall@{recall_k}: {recall:.2f}")
 
         #TODO write results (index, time, dataset etc...) to some file. (Valentina)
     #TODO use multithreading maybe (at least for searching) (Linus)
