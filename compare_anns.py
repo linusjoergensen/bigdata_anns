@@ -83,8 +83,8 @@ def calculate_recall(ground_truth: np.ndarray, approx_results: np.ndarray, k: in
         result_set = set(result[:k])
 
         recalls.append(len(gt_set & result_set) / k)
-        if len(gt_set & result_set) / k != 1:
-            print(gt[:k], result[:k])
+        # if len(gt_set & result_set) / k != 1:
+        #     print(gt[:k], result[:k])
 
     return np.mean(recalls)
     
@@ -126,7 +126,7 @@ def main():
     #Load dataset
     if args.dataset == "random":
         assert args.n and args.d, "Length (--n) and dimension (--d) of dataset should be given when random dataset is chosen"
-        dataset, d = datasets.random_dataset(n=args.n, d=args.d, random_seed=42)
+        dataset, d = datasets.random_dataset(n=args.n, d=args.d, n_queries=args.n_queries, random_seed=42)
     else: 
         dataset, d = datasets.get_dataset(args.dataset, n_queries=args.n_queries, recompute=True)
 
@@ -162,7 +162,7 @@ def main():
 
     assert len(test_set) == len(ground_truth), f"Number of queries {len(test_set)} and ground truth {len(ground_truth)} entries differ"
 
-    assert ground_truth.shape == ground_truth_distances.shape, f"Ground truth {ground_truth.shape} and distandes {ground_truth_distances.shape} must have the same shape" # Question from Linus: Should this be the case?
+    assert ground_truth.shape == ground_truth_distances.shape, f"Ground truth {ground_truth.shape} and distandes {ground_truth_distances.shape} must have the same shape"
 
     print("All checks passed")
 
@@ -194,21 +194,18 @@ def main():
 
     for index in methods:
         # Do stuff and get results
+        print(f"---{index}---")
         build_time, index_size = build_index(index, train_set)
         print("Build time:", build_time, "Index size (mb):", index_size)
         result_indices, query_time = search(index, test_set, k=100)
         print("Search time:", query_time)
         recall = calculate_recall(ground_truth, result_indices, k=k)
         print("Recall:", recall)
-        break
 
         #TODO write results (index, time, dataset etc...) to some file. (Valentina)
     #TODO use multithreading maybe (at least for searching) (Linus)
 
     #TODO save indicies in a meaningful way, and use those instead of constructing new ones. and also don't build it if it already exists(exstra arg for build_index) (Sofia)
-
-    #TODO own ground truth: when downloading data, first remove the already given neighbors. (Linus)
-    # Then when running, check if ground truth exists, otherwise, compute (think about how to save to a hdf5). Maybe also do in datasets.py
 
 
 

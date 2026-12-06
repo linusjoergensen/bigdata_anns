@@ -28,35 +28,50 @@ DATASET_MAP = {
     "deep1b": "deep-image-96-angular"
 }
 
-def random_dataset(n: int, d: int, random_seed: int) -> np.ndarray:
+def random_dataset(n: int, d: int, n_queries: int, random_seed: int, k: int = 100) -> tuple[h5py.File, int]:
     """
     Creates a random dataset.
     
-    :param n: Number of vectors
+    :param n: Number of vectors in the train set.
     :type n: int
-    :param d: Dimension of each vector
+    :param d: Dimension of each vector.
     :type d: int
+    :param n_queries: Number of vectors in the test set.
+    :type n_queries: int
     :param random_seed: Random seed to use for generation
     :type random_seed: int
-    :return: Description
-    :rtype: ndarray[_AnyShape, dtype[Any]]
+    :param k: How many neighbors to compute ground truth for.
+    :type k: int
+    :return: A h5py.File with read only, and keys "train", "test", "neighbors" and "distances".
+    :rtype: h5py.File
     """
-    raise NotImplementedError
-    data = 0 #placeholder
-    file_name = f"random_n{n}_d{d}.hdf5"
-    with h5py.File(file_name, 'w') as f:
-        f.create_dataset("train", data=data, shape=(n, d), dtype=np.float32)
+    dataset_name = f"random_n{n}_d{d}"
+    file_name = get_dataset_fn(dataset_name)
+    
+    if not os.path.exists(file_name):
+        rng = np.random.default_rng(seed=random_seed) 
+        train = rng.random(size=(n, d))
+        test = rng.random(size=(n_queries, d))
+
+        with h5py.File(file_name, 'a') as f:
+            f.create_dataset("train", data=train, shape=(n, d), dtype=np.float32)
+            f.create_dataset("test", data=test, shape=(n_queries,d), dtype=np.float32)
+            compute_ground_truth(f, k=k, n_queries=n_queries)
+
+    dataset = h5py.File(file_name, "r")
+
+    return dataset, d
+    
 
 def compute_ground_truth(dataset: h5py.File, k: int, n_queries: int = None,
                         query_batch_size: int = 1024, train_batch_size: int = 100000) -> None:
     """
     Computes exact Euclidean ground truth neighbors for the test set using FAISS IndexFlatL2.
     
-
     Training vectors: dataset["train"]
     Query vectors:    dataset["test"]
     
-    :param dataset: Description
+    :param dataset: The dataset as a h5py.File with reading and writing access.
     :type dataset: h5py.File
     :param k: Description
     :type k: int
@@ -185,7 +200,8 @@ def get_dataset(dataset_name: str, n_queries: int = None,
     Downloads the dataset with the given name and computes ground truth labels for the test set, 
     or simply returns it if it already is downloaded.
     If recompute, ground truth neighbors will be computed for the test set
-    using Euclidian distance with faiss.IndexFlatL2.
+    using Euclidian distance with faiss.IndexFlatL2. Ground truth will only be computed
+    on a fresh download.
 
     
     :param dataset: Dataset to fetch. 
@@ -194,7 +210,7 @@ def get_dataset(dataset_name: str, n_queries: int = None,
     :type n_queries: int
     :param k: How many neighbors to compute ground truth for.
     :type k: int
-    :param recompute: Whether to recompute possible existing ground truth neighbors.
+    :param recompute: Whether to recompute possible existing ground truth neighbors for a fresh download.
     :type recompute: bool 
     """
     if dataset_name not in SUPPORTED_DATASETS:
