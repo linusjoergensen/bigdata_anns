@@ -5,6 +5,9 @@ import datasets
 import time
 import argparse
 import os
+import csv
+import json
+
 
 # Index build time (function)
 def build_index(index: faiss.Index, train_set: np.ndarray) -> None:
@@ -36,7 +39,9 @@ def build_index(index: faiss.Index, train_set: np.ndarray) -> None:
 
     return build_time, index_size
 
-
+# --------------------------------------------------
+# SEARCH
+# --------------------------------------------------
 
 # Query time ()
 def search(index: faiss.Index, queries: np.ndarray, k: int) -> tuple[np.ndarray, int]:
@@ -59,7 +64,10 @@ def search(index: faiss.Index, queries: np.ndarray, k: int) -> tuple[np.ndarray,
     search_time = time.perf_counter() - start
 
     return indices, search_time
-    
+
+# --------------------------------------------------
+# RECALL CALCULATION
+# --------------------------------------------------    
 
 # Quality / 
 def calculate_recall(ground_truth: np.ndarray, approx_results: np.ndarray, k: int) -> np.float64:
@@ -105,12 +113,195 @@ def plot():
     raise NotImplementedError
     #Maybe have all plotting in a different file? If we need to read all of our results from a file
 
-def write_results():
+def write_results(dataset_name: str,
+    n_train: int,
+    n_queries: int,
+    dimension: int,
+    algorithm: str,
+    recall_results: dict,
+    build_time: float,
+    search_time: float,
+    index_size: float,
+    parameters: dict,
+    person: str,
+    run_id: str) -> bool:
+   """
+    Saves benchmark results to a CSV file.
+
+    Returns:
+        bool: True if all expected results were saved and verified.
     """
-    Function for adding the experiment parameters (dataset, length, dimension...) 
-    and its results(time, recall, size, other metrics...) to a file.
-    """
-    raise NotImplementedError
+    # Create the results directory next to this Python file
+    results_folder = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "results"
+    )
+
+   # Create a separate CSV file for each team member
+    results_file = os.path.join(
+        results_folder,
+        f"{person}_results.csv"
+    )
+
+   # Define the CSV column names
+    fieldnames = [
+        "run_id",
+        "person",
+        "dataset",
+        "n_train",
+        "n_queries",
+        "dimension",
+        "algorithm",
+        "recall_k",
+        "recall",
+        "build_time_seconds",
+        "search_time_seconds",
+        "average_query_time_ms",
+        "index_size_mb",
+        "parameters"
+    ]
+
+    try:
+
+        # Create the results directory if necessary
+        os.makedirs(results_folder, exist_ok=True)
+
+        # Check whether the file already exists
+        file_exists = os.path.exists(results_file)
+
+        # Check whether an existing file has the expected columns
+        if file_exists and os.path.getsize(results_file) > 0:
+
+            with open(
+                results_file,
+                "r",
+                newline="",
+                encoding="utf-8"
+            ) as file:
+
+                existing_header = next(csv.reader(file), [])
+
+            if existing_header != fieldnames:
+                raise ValueError(
+                    "The existing CSV file has a different structure. "
+                    "Please rename or back up the old file."
+                )
+
+        # Calculate the average search time per query in milliseconds
+        average_query_time_ms = (
+            search_time / n_queries * 1000
+            if n_queries > 0 else 0.0
+        )
+
+        # Prepare the result rows
+        rows = []
+
+        for recall_k, recall in recall_results.items():
+
+            rows.append({
+                "run_id": run_id,
+                "person": person,
+                "dataset": dataset_name,
+                "n_train": n_train,
+                "n_queries": n_queries,
+                "dimension": dimension,
+                "algorithm": algorithm,
+                "recall_k": recall_k,
+                "recall": float(recall),
+                "build_time_seconds": build_time,
+                "search_time_seconds": search_time,
+                "average_query_time_ms": average_query_time_ms,
+                "index_size_mb": index_size,
+                "parameters": json.dumps(parameters)
+            })
+
+        if not rows:
+            raise ValueError("No result rows were provided.")
+
+        # Append the results to the CSV file
+        with open(
+            results_file,
+            mode="a",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            writer = csv.DictWriter(
+                file,
+                fieldnames=fieldnames
+            )
+
+            # Write the header only when creating a new file
+            if not file_exists or os.path.getsize(results_file) == 0:
+                writer.writeheader()
+
+            # Write all result rows
+            writer.writerows(rows)
+
+            # Make sure buffered data is written to disk
+            file.flush()
+            os.fsync(file.fileno())
+
+        print(f"\n[INFO] Results written to: {results_file}")
+
+        # Verify that the expected rows were saved
+        with open(
+            results_file,
+            "r",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            reader = csv.DictReader(file)
+
+            saved_rows = [
+                row for row in reader
+                if row["run_id"] == run_id
+                and row["algorithm"] == algorithm
+            ]
+
+        # Check which recall values were saved
+        expected_recall_values = {
+            str(k) for k in recall_results.keys()
+        }
+
+        saved_recall_values = {
+            row["recall_k"] for row in saved_rows
+        }
+
+        missing_values = (
+            expected_recall_values - saved_recall_values
+        )
+
+        # Check whether all expected recall values were saved
+        if missing_values:
+
+            print(
+                f"[WARNING] Missing recall values: {missing_values}"
+            )
+
+            print(
+                f"[WARNING] Verified {len(saved_recall_values)} "
+                f"of {len(expected_recall_values)} values."
+            )
+
+            return False
+
+        print(
+            f"[SUCCESS] Verified {len(saved_rows)} result rows "
+            f"for {algorithm}."
+        )
+
+        return True
+
+    except Exception as error:
+
+        # Report the error without stopping the benchmark
+        print(f"\n[ERROR] Could not save results for {algorithm}.")
+        print(f"[ERROR] Reason: {error}")
+        print("[WARNING] The benchmark will continue.")
+
+        return False
 
 
 def main():
@@ -121,6 +312,7 @@ def main():
     parser.add_argument("--d", type=int) # Dimension of vectors if random dataset
     parser.add_argument("--n_queries", type=int, default=1000) #Control of n_queries to compute ground truth for. Lower = faster.
     args = parser.parse_args()
+
 
 
     #Load dataset
