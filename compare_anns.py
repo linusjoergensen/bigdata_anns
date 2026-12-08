@@ -10,7 +10,7 @@ import json
 
 
 # Index build time (function)
-def build_index(index: faiss.Index, train_set: np.ndarray, dataset_name: str) -> None:
+def build_index(index: faiss.Index, train_set: np.ndarray, dataset_name: str, index_name: str) -> None:
     """
     Builds an index using index on the train dataset and times it + the size of it.
     Returns an index, the time it took to build it and the size of the index in bytes.
@@ -30,9 +30,7 @@ def build_index(index: faiss.Index, train_set: np.ndarray, dataset_name: str) ->
 
     build_time = time.perf_counter() - start
 
-    index_folder = "indices"
-    os.makedirs(index_folder, exist_ok=True)
-    index_file = os.path.join(index_folder, f"{type(index).__name__}_{dataset_name}.index")
+    index_file = get_index_fn(index_name, dataset_name)
 
     faiss.write_index(index, index_file)
 
@@ -127,7 +125,7 @@ def write_results(dataset_name: str,
     parameters: dict,
     person: str,
     run_id: str) -> bool:
-   """
+    """
     Saves benchmark results to a CSV file.
 
     Returns:
@@ -142,7 +140,7 @@ def write_results(dataset_name: str,
    # Create a separate CSV file for each team member
     results_file = os.path.join(
         results_folder,
-        f"{person}_results.csv"
+        f"results.csv"
     )
 
    # Define the CSV column names
@@ -209,7 +207,7 @@ def write_results(dataset_name: str,
                 "dimension": dimension,
                 "algorithm": algorithm,
                 "recall_k": recall_k,
-                "recall": float(recall),
+                "recall": recall,
                 "build_time_seconds": build_time,
                 "search_time_seconds": search_time,
                 "average_query_time_ms": average_query_time_ms,
@@ -305,6 +303,19 @@ def write_results(dataset_name: str,
 
         return False
 
+def get_index_fn(index_name: str, dataset_name: str) -> str:
+    """
+    Docstring for get_index_fn
+    
+    :param index_name: Description
+    :type index_name: str
+    :return: Description
+    :rtype: str
+    """
+    if not os.path.exists("indices"):
+            os.mkdir("indices")
+    return os.path.join("indices", f"{index_name}_{dataset_name}.index")
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -370,6 +381,7 @@ def main():
     n_bits = 2 * d
     lsh = faiss.IndexLSH (d, n_bits)
     
+    
     # IndexHNSWFlat
     m = 20 
     hnsw = faiss.IndexHNSWFlat(d, m)
@@ -382,34 +394,39 @@ def main():
     hnsw_sq.hnsw.efConstruction = 40 # Change this to something meaningful
     hnsw_sq.hnsw.efSearch = 16 # Change this to something meaningful
 
-    methods = [brute_force, lsh, hnsw, hnsw_sq]
+    #methods = [brute_force, lsh, hnsw, hnsw_sq]
 
-    #methods = {"brute_force": brute_force,
-    #           "lsh_{n_bits}bits": lsh,
-    #           "hnsw_m{m}_efc{hnsw.hnsw.efConstruction}": hnsw,
-    #           "hnswsq_4bit_m{m}_efc{hnsw_sq.hnsw.efConstruction}": hnsw_sq}
+    methods = {f"brute_force": brute_force,
+              f"lsh_{n_bits}bits": lsh,
+              f"hnsw_m{m}_efc{hnsw.hnsw.efConstruction}": hnsw,
+              f"hnswsq_4bit_m{m}_efc{hnsw_sq.hnsw.efConstruction}": hnsw_sq}
 
     k = 100
     recall_ks = [1, 10, 100]
 
-    for index in methods: #for method_name, index in methods.items():
+    for method_name, index in methods.items():
         # Do stuff and get results
         print(f"---{index}---")
-        index_file = os.path.join("indices", f"{type(index).__name__}_{args.dataset}.index")
+        index_file = get_index_fn(method_name, args.dataset)
         if not os.path.exists(index_file):
-            build_time, index_size = build_index(index, train_set, args.dataset)
-            print("Build time:", build_time, "Index size (mb):", index_size)
+            build_time, index_size = build_index(index, train_set, args.dataset, method_name)
+            print(f"Build time: {build_time:.4f} seconds") 
+            print(f"Index size: {index_size:.2f} mb")
         else:
             index = faiss.read_index(index_file)
             print("Index already exists, skipping build.")
-        print(f"Build time: {build_time:.4f} seconds") 
-        print(f"Index size: {index_size:.2f} mb")
+            build_time = None 
+            index_size = os.path.getsize(index_file) / (1024 ** 2)
         result_indices, query_time = search(index, test_set, k=k)
         print(f"Search time: {query_time:.4f} seconds")
+        recalls = {}
         for recall_k in recall_ks:
             recall = calculate_recall(ground_truth, result_indices, k=recall_k)
+            recalls[recall_k] = recall
             print(f"Recall@{recall_k}: {recall:.2f}")
+    
 
+        write_results(args.dataset, train_set.shape[0], test_set.shape[0], d, method_name, recalls, build_time, query_time, index_size, {}, "Linus", "0")
         #TODO write results (index, time, dataset etc...) to some file. (Valentina)
     #TODO use multithreading maybe (at least for searching) (Linus)
 
