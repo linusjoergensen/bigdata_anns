@@ -10,7 +10,7 @@ import json
 
 
 # Index build time (function)
-def build_index(index: faiss.Index, train_set: np.ndarray) -> None:
+def build_index(index: faiss.Index, train_set: np.ndarray, dataset_name: str) -> None:
     """
     Builds an index using index on the train dataset and times it + the size of it.
     Returns an index, the time it took to build it and the size of the index in bytes.
@@ -19,6 +19,8 @@ def build_index(index: faiss.Index, train_set: np.ndarray) -> None:
     :type index: faiss.Index
     :param train_set: the training dataset to build the index on
     :type train_set: np.ndarray[np.float32]
+    :param dataset_name: the name of the dataset
+    :type dataset_name: str
     """
     start = time.perf_counter()
 
@@ -30,7 +32,7 @@ def build_index(index: faiss.Index, train_set: np.ndarray) -> None:
 
     index_folder = "indices"
     os.makedirs(index_folder, exist_ok=True)
-    index_file = os.path.join(index_folder, "temp.index")
+    index_file = os.path.join(index_folder, f"{type(index).__name__}_{dataset_name}.index")
 
     faiss.write_index(index, index_file)
 
@@ -382,13 +384,24 @@ def main():
 
     methods = [brute_force, lsh, hnsw, hnsw_sq]
 
+    #methods = {"brute_force": brute_force,
+    #           "lsh_{n_bits}bits": lsh,
+    #           "hnsw_m{m}_efc{hnsw.hnsw.efConstruction}": hnsw,
+    #           "hnswsq_4bit_m{m}_efc{hnsw_sq.hnsw.efConstruction}": hnsw_sq}
+
     k = 100
     recall_ks = [1, 10, 100]
 
-    for index in methods:
+    for index in methods: #for method_name, index in methods.items():
         # Do stuff and get results
         print(f"---{index}---")
-        build_time, index_size = build_index(index, train_set)
+        index_file = os.path.join("indices", f"{type(index).__name__}_{args.dataset}.index")
+        if not os.path.exists(index_file):
+            build_time, index_size = build_index(index, train_set, args.dataset)
+            print("Build time:", build_time, "Index size (mb):", index_size)
+        else:
+            index = faiss.read_index(index_file)
+            print("Index already exists, skipping build.")
         print(f"Build time: {build_time:.4f} seconds") 
         print(f"Index size: {index_size:.2f} mb")
         result_indices, query_time = search(index, test_set, k=k)
