@@ -6,7 +6,7 @@ and Quantization-Based Indexing</h1>
 ### Installation
 To get started, create the conda environment with
 ```
-conda env create -f environment.yaml -p ./env  
+conda env create -f environment.yml -p ./env  
 ```
 and activate it:
 ```

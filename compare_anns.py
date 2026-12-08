@@ -97,22 +97,6 @@ def calculate_recall(ground_truth: np.ndarray, approx_results: np.ndarray, k: in
     return np.mean(recalls)
     
 
-
-def plot():
-    """
-    Plot some stuff. 
-
-    Algorithm comparisons:
-    Recall vs time (query and build time) (for each method)
-    Recall vs index size (for each method)
-    
-    Scalability:
-    Dataset size (or dimension) vs time (query and build time) / or size of index.
-
-    """
-    raise NotImplementedError
-    #Maybe have all plotting in a different file? If we need to read all of our results from a file
-
 def write_results(dataset_name: str,
     n_train: int,
     n_queries: int,
@@ -406,7 +390,7 @@ def main():
 
     for method_name, index in methods.items():
         # Do stuff and get results
-        print(f"---{index}---")
+        print(f"---{method_name}---")
         index_file = get_index_fn(method_name, args.dataset)
         if not os.path.exists(index_file):
             build_time, index_size = build_index(index, train_set, args.dataset, method_name)
