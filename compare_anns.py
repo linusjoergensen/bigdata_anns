@@ -1,12 +1,10 @@
 import numpy as np
 import faiss
-import matplotlib.pyplot as plt
 import datasets
 import time
 import argparse
 import os
 import csv
-import json
 
 
 # Index build time (function)
@@ -105,10 +103,7 @@ def write_results(dataset_name: str,
     recall_results: dict,
     build_time: float,
     search_time: float,
-    index_size: float,
-    parameters: dict,
-    person: str,
-    run_id: str) -> bool:
+    index_size: float) -> bool:
     """
     Saves benchmark results to a CSV file.
 
@@ -129,8 +124,6 @@ def write_results(dataset_name: str,
 
    # Define the CSV column names
     fieldnames = [
-        "run_id",
-        "person",
         "dataset",
         "n_train",
         "n_queries",
@@ -142,7 +135,6 @@ def write_results(dataset_name: str,
         "search_time_seconds",
         "average_query_time_ms",
         "index_size_mb",
-        "parameters"
     ]
 
     try:
@@ -183,8 +175,6 @@ def write_results(dataset_name: str,
         for recall_k, recall in recall_results.items():
 
             rows.append({
-                "run_id": run_id,
-                "person": person,
                 "dataset": dataset_name,
                 "n_train": n_train,
                 "n_queries": n_queries,
@@ -196,7 +186,6 @@ def write_results(dataset_name: str,
                 "search_time_seconds": search_time,
                 "average_query_time_ms": average_query_time_ms,
                 "index_size_mb": index_size,
-                "parameters": json.dumps(parameters)
             })
 
         if not rows:
@@ -240,8 +229,7 @@ def write_results(dataset_name: str,
 
             saved_rows = [
                 row for row in reader
-                if row["run_id"] == run_id
-                and row["algorithm"] == algorithm
+                if row["algorithm"] == algorithm
             ]
 
         # Check which recall values were saved
@@ -308,6 +296,7 @@ def main():
     parser.add_argument("--n", type=int) # Number of vectors if random dataset
     parser.add_argument("--d", type=int) # Dimension of vectors if random dataset
     parser.add_argument("--n_queries", type=int, default=1000) #Control of n_queries to compute ground truth for. Lower = faster.
+    parser.add_argument("--fresh_run", action="store_true")
     args = parser.parse_args()
 
 
@@ -367,16 +356,16 @@ def main():
     
     
     # IndexHNSWFlat
-    m = 20 
+    m = 16
     hnsw = faiss.IndexHNSWFlat(d, m)
-    hnsw.hnsw.efConstruction = 40 # Change this to something meaningful
-    hnsw.hnsw.efSearch = 16 # Change this to something meaningful
+    hnsw.hnsw.efConstruction = 150
+    hnsw.hnsw.efSearch = 100 # should be at least k/n_queries
 
     # IndexHNSWSQ
     qtype = faiss.ScalarQuantizer.QT_4bit # Can be different amount of bits
     hnsw_sq = faiss.IndexHNSWSQ(d, qtype, m)
-    hnsw_sq.hnsw.efConstruction = 40 # Change this to something meaningful
-    hnsw_sq.hnsw.efSearch = 16 # Change this to something meaningful
+    hnsw_sq.hnsw.efConstruction = hnsw.hnsw.efConstruction  
+    hnsw_sq.hnsw.efSearch = hnsw.hnsw.efSearch 
 
     #methods = [brute_force, lsh, hnsw, hnsw_sq]
 
@@ -388,6 +377,10 @@ def main():
     k = 100
     recall_ks = [1, 10, 100]
 
+    results_file = os.path.join("results", "results.csv")
+    if args.fresh_run and os.path.exists(results_file):
+        os.remove(results_file)
+    
     for method_name, index in methods.items():
         # Do stuff and get results
         print(f"---{method_name}---")
@@ -409,14 +402,8 @@ def main():
             recalls[recall_k] = recall
             print(f"Recall@{recall_k}: {recall:.2f}")
     
-
-        write_results(args.dataset, train_set.shape[0], test_set.shape[0], d, method_name, recalls, build_time, query_time, index_size, {}, "Linus", "0")
-        #TODO write results (index, time, dataset etc...) to some file. (Valentina)
-    #TODO use multithreading maybe (at least for searching) (Linus)
-
-    #TODO save indicies in a meaningful way, and use those instead of constructing new ones. and also don't build it if it already exists(exstra arg for build_index) (Sofia)
-
-
+        write_results(args.dataset, train_set.shape[0], test_set.shape[0], d, 
+                      method_name, recalls, build_time, query_time, index_size)
 
 if __name__ == "__main__":
     main()
