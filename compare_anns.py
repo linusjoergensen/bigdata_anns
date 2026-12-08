@@ -380,13 +380,15 @@ def main():
     results_file = os.path.join("results", "results.csv")
     if args.fresh_run and os.path.exists(results_file):
         os.remove(results_file)
+
+    dataset_name = f"{args.dataset}-{args.n}-{args.d}" if args.dataset == "random" else args.dataset
     
     for method_name, index in methods.items():
         # Do stuff and get results
         print(f"---{method_name}---")
-        index_file = get_index_fn(method_name, args.dataset)
+        index_file = get_index_fn(method_name, dataset_name)
         if not os.path.exists(index_file):
-            build_time, index_size = build_index(index, train_set, args.dataset, method_name)
+            build_time, index_size = build_index(index, train_set, dataset_name, method_name)
             print(f"Build time: {build_time:.4f} seconds") 
             print(f"Index size: {index_size:.2f} mb")
         else:
