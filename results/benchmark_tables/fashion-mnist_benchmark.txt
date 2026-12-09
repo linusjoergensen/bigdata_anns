@@ -1,0 +1,14 @@
+\begin{table}
+\caption{Benchmark for fashion-mnist}
+\label{benchmark_fashion-mnist}
+\begin{tabular}{lrrrrrr}
+\toprule
+algorithm & build\_time\_seconds & index\_size\_mb & QPS & recall@1\_avg & recall@10\_avg & recall@100\_avg \\
+\midrule
+brute\_force & 0.031 & 179.443 & 3777.374 & 1.000 & 1.000 & 1.000 \\
+hnsw\_m16\_efc150 & 3.176 & 187.700 & 20891.438 & 0.996 & 0.998 & 0.993 \\
+hnswsq\_4bit\_m16\_efc150 & 5.508 & 30.693 & 16584.015 & 0.905 & 0.929 & 0.946 \\
+lsh\_1568bits & 0.348 & 15.905 & 14935.838 & 0.322 & 0.400 & 0.467 \\
+\bottomrule
+\end{tabular}
+\end{table}

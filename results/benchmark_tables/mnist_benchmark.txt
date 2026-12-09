@@ -1,0 +1,14 @@
+\begin{table}
+\caption{Benchmark for mnist}
+\label{benchmark_mnist}
+\begin{tabular}{lrrrrrr}
+\toprule
+algorithm & build\_time\_seconds & index\_size\_mb & QPS & recall@1\_avg & recall@10\_avg & recall@100\_avg \\
+\midrule
+brute\_force & 0.062 & 179.443 & 3641.515 & 1.000 & 1.000 & 1.000 \\
+hnsw\_m16\_efc150 & 3.870 & 187.700 & 17279.082 & 0.999 & 0.998 & 0.989 \\
+hnswsq\_4bit\_m16\_efc150 & 6.214 & 30.693 & 14860.328 & 0.951 & 0.953 & 0.959 \\
+lsh\_1568bits & 0.410 & 15.905 & 14567.258 & 0.549 & 0.613 & 0.632 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,14 @@
+\begin{table}
+\caption{Benchmark for sift}
+\label{benchmark_sift}
+\begin{tabular}{lrrrrrr}
+\toprule
+algorithm & build\_time\_seconds & index\_size\_mb & QPS & recall@1\_avg & recall@10\_avg & recall@100\_avg \\
+\midrule
+brute\_force & 0.082 & 488.281 & 1076.848 & 1.000 & 1.000 & 1.000 \\
+hnsw\_m16\_efc150 & 34.014 & 625.857 & 24223.893 & 0.991 & 0.982 & 0.921 \\
+hnswsq\_4bit\_m16\_efc150 & 43.910 & 198.612 & 30037.434 & 0.743 & 0.813 & 0.816 \\
+lsh\_256bits & 0.448 & 30.643 & 5830.079 & 0.201 & 0.235 & 0.296 \\
+\bottomrule
+\end{tabular}
+\end{table}

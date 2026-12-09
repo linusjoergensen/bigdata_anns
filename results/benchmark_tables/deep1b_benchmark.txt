@@ -1,0 +1,14 @@
+\begin{table}
+\caption{Benchmark for deep1b}
+\label{benchmark_deep1b}
+\begin{tabular}{lrrrrrr}
+\toprule
+algorithm & build\_time\_seconds & index\_size\_mb & QPS & recall@1\_avg & recall@10\_avg & recall@100\_avg \\
+\midrule
+brute\_force & 5.308 & 3658.447 & 30.464 & 1.000 & 1.000 & 1.000 \\
+hnsw\_m16\_efc150 & 1529.142 & 5032.955 & 4617.097 & 0.968 & 0.942 & 0.862 \\
+hnswsq\_4bit\_m16\_efc150 & 941.395 & 1831.814 & 17505.892 & 0.546 & 0.662 & 0.698 \\
+lsh\_192bits & 12.542 & 228.723 & 260.874 & 0.148 & 0.221 & 0.296 \\
+\bottomrule
+\end{tabular}
+\end{table}

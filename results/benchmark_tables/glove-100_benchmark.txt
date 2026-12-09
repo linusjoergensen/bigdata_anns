@@ -1,0 +1,14 @@
+\begin{table}
+\caption{Benchmark for glove-100}
+\label{benchmark_glove-100}
+\begin{tabular}{lrrrrrr}
+\toprule
+algorithm & build\_time\_seconds & index\_size\_mb & QPS & recall@1\_avg & recall@10\_avg & recall@100\_avg \\
+\midrule
+brute\_force & 0.085 & 451.475 & 275.944 & 1.000 & 1.000 & 1.000 \\
+hnsw\_m16\_efc150 & 34.597 & 614.313 & 37781.056 & 0.675 & 0.691 & 0.630 \\
+hnswsq\_4bit\_m16\_efc150 & 84.126 & 219.273 & 19102.688 & 0.309 & 0.387 & 0.433 \\
+lsh\_200bits & 0.380 & 28.294 & 1845.249 & 0.219 & 0.201 & 0.200 \\
+\bottomrule
+\end{tabular}
+\end{table}
